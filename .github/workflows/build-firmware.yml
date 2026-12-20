@@ -2,7 +2,8 @@ name: Build firmware
 
 # Builds only the board(s) whose files changed:
 #   - a change to boards/<board>.h  -> build just that board
-#   - a change to the shared keyboard-dongle.ino (or this workflow) -> build all
+#   - a change to the shared keyboard-dongle.ino, the pinned toolchain
+#     (firmware/toolchain.env, scripts/setup-toolchain.sh) or this workflow -> build all
 # Refreshed bins are committed back into web/<board>/. collect-bins.ps1 still works
 # locally. Manual run (workflow_dispatch) builds all.
 
@@ -11,6 +12,7 @@ on:
     branches: [main]
     paths:
       - 'firmware/**'
+      - 'scripts/setup-toolchain.sh'
       - '.github/workflows/build-firmware.yml'
   workflow_dispatch:
 
@@ -22,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # SOURCE_DATE_EPOCH below needs the history of the build inputs
 
       - uses: dorny/paths-filter@v3
         id: filter
@@ -29,6 +33,8 @@ jobs:
           filters: |
             shared:
               - 'firmware/keyboard-dongle/keyboard-dongle.ino'
+              - 'firmware/toolchain.env'
+              - 'scripts/setup-toolchain.sh'
               - '.github/workflows/build-firmware.yml'
             lilygo:
               - 'firmware/keyboard-dongle/boards/lilygo.h'
@@ -60,20 +66,14 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.arduino15
-          key: arduino15-esp32-${{ hashFiles('.github/workflows/build-firmware.yml') }}
+          # Versions live in firmware/toolchain.env; hashing it means a bump gets a fresh cache.
+          key: arduino15-${{ runner.os }}-${{ hashFiles('firmware/toolchain.env', 'scripts/setup-toolchain.sh') }}
 
-      - name: Install arduino-cli + ESP32 core + libraries
+      - name: Install pinned arduino-cli + ESP32 core + libraries
         if: steps.pick.outputs.boards != ''
         run: |
-          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | sh -s
           echo "$GITHUB_WORKSPACE/bin" >> "$GITHUB_PATH"
-          export PATH="$GITHUB_WORKSPACE/bin:$PATH"
-          arduino-cli config init --overwrite
-          arduino-cli config add board_manager.additional_urls \
-            https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
-          arduino-cli core update-index
-          arduino-cli core install esp32:esp32
-          arduino-cli lib install "Adafruit GFX Library" "Adafruit ST7735 and ST7789 Library"
+          scripts/setup-toolchain.sh
 
       - name: Build selected boards
         if: steps.pick.outputs.boards != ''
@@ -81,7 +81,12 @@ jobs:
           set -e
           F16="esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=cdc,PartitionScheme=app3M_fat9M_16MB,FlashSize=16M"
           F8="esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=cdc,PartitionScheme=default_8MB,FlashSize=8M"
-          BOOT=$(find "$HOME/.arduino15/packages/esp32" -name boot_app0.bin | head -1)
+          . firmware/toolchain.env
+          # GCC uses this for __DATE__/__TIME__. Taking the last commit that touched a build
+          # input (not HEAD, which may be a bin-only commit) makes unchanged rebuilds byte-identical.
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct -- firmware scripts/setup-toolchain.sh .github/workflows/build-firmware.yml)"
+          BOOT="$HOME/.arduino15/packages/esp32/hardware/esp32/$ESP32_CORE_VERSION/tools/partitions/boot_app0.bin"
+          test -f "$BOOT" || { echo "boot_app0.bin missing at $BOOT"; exit 1; }
           id_of()   { case $1 in lilygo) echo 1;; geek) echo 2;; atoms3u) echo 3;; atoms3u-gamepad) echo 4;; esac; }
           fqbn_of() { case $1 in atoms3u|atoms3u-gamepad) echo "$F8";; *) echo "$F16";; esac; }
           for name in ${{ steps.pick.outputs.boards }}; do
