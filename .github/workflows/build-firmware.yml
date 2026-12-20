@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # SOURCE_DATE_EPOCH below needs the history of the build inputs
 
       - uses: dorny/paths-filter@v3
         id: filter
@@ -80,8 +82,9 @@ jobs:
           F16="esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=cdc,PartitionScheme=app3M_fat9M_16MB,FlashSize=16M"
           F8="esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=cdc,PartitionScheme=default_8MB,FlashSize=8M"
           . firmware/toolchain.env
-          # GCC uses this for __DATE__/__TIME__, so an unchanged commit rebuilds byte-identically.
-          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          # GCC uses this for __DATE__/__TIME__. Taking the last commit that touched a build
+          # input (not HEAD, which may be a bin-only commit) makes unchanged rebuilds byte-identical.
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct -- firmware scripts/setup-toolchain.sh .github/workflows/build-firmware.yml)"
           BOOT="$HOME/.arduino15/packages/esp32/hardware/esp32/$ESP32_CORE_VERSION/tools/partitions/boot_app0.bin"
           test -f "$BOOT" || { echo "boot_app0.bin missing at $BOOT"; exit 1; }
           id_of()   { case $1 in lilygo) echo 1;; geek) echo 2;; atoms3u) echo 3;; atoms3u-gamepad) echo 4;; esac; }

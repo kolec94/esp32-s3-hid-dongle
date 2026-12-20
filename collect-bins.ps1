@@ -35,7 +35,8 @@ $fqbn16 = "esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=cdc,PartitionScheme=app
 $fqbn8  = "esp32:esp32:esp32s3:USBMode=default,CDCOnBoot=cdc,PartitionScheme=default_8MB,FlashSize=8M"
 
 # GCC uses this for __DATE__/__TIME__: same commit + same toolchain -> same bytes
-$env:SOURCE_DATE_EPOCH = (git -C $root log -1 --format=%ct)
+# (last commit touching a build input, same as CI)
+$env:SOURCE_DATE_EPOCH = (git -C $root log -1 --format=%ct -- firmware scripts/setup-toolchain.sh .github/workflows/build-firmware.yml)
 
 # boot_app0 ships with the (pinned) esp32 core (same for every build)
 $bootApp0 = Get-Item (Join-Path $env:LOCALAPPDATA "Arduino15\packages\esp32\hardware\esp32\$($tc.ESP32_CORE_VERSION)\tools\partitions\boot_app0.bin")
