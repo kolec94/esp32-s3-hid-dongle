@@ -53,10 +53,32 @@ visible in the WiFi list), password **`type12345`**, page at `http://192.168.4.1
 
 ## Build from source
 
-Arduino IDE or arduino-cli, **esp32 core 3.x**. Board **ESP32S3 Dev Module** with:
+The toolchain is **pinned** in [`firmware/toolchain.env`](firmware/toolchain.env) —
+the single source of truth for CI and local builds:
+
+| Component | Version |
+|-----------|---------|
+| arduino-cli | 1.5.1 |
+| esp32:esp32 core | 3.3.12 |
+| Adafruit GFX Library | 1.13.0 |
+| Adafruit ST7735 and ST7789 Library | 1.12.0 |
+| Adafruit BusIO (dep) | 1.17.4 |
+| Adafruit seesaw Library (dep) | 1.7.9 |
+
+Upgrades happen only by editing `toolchain.env` in a PR (CI then rebuilds every board).
+Builds set `SOURCE_DATE_EPOCH` to the commit time, so rebuilding an unchanged commit
+from the same checkout path gives byte-identical bins.
+
+- **Linux:** `scripts/setup-toolchain.sh` downloads the pinned arduino-cli into `./bin`
+  (checksum-verified) and installs the exact core + libraries. Then
+  `export PATH="$PWD/bin:$PATH"`.
+- **Windows:** install arduino-cli 1.5.1; `collect-bins.ps1` installs the pinned core +
+  libraries itself and refuses to build with a mismatched arduino-cli or core.
+- **Arduino IDE:** install the versions in the table via Boards/Library Manager.
+
+Board **ESP32S3 Dev Module** with:
 USB CDC On Boot **Enabled**, USB Mode **USB-OTG (TinyUSB)**, Partition Scheme
-*16M Flash (3MB APP/9.9MB FATFS)*, Flash Size **16MB**. Libraries: **Adafruit GFX**,
-**Adafruit ST7735 and ST7789**.
+*16M Flash (3MB APP/9.9MB FATFS)*, Flash Size **16MB**.
 
 Set your board at the top of `firmware/keyboard-dongle/keyboard-dongle.ino`
 (`#define BOARD ...`), then upload. Or headless per board:

@@ -1,5 +1,18 @@
 # Changelog
 
+## Reproducible firmware builds
+
+- **Changed** the firmware toolchain is pinned in `firmware/toolchain.env`
+  (arduino-cli 1.5.1, esp32 core 3.3.12, Adafruit GFX 1.13.0, ST7735/ST7789 1.12.0,
+  BusIO 1.17.4, seesaw 1.7.9) — the exact versions that built the current bins.
+- **Changed** CI installs arduino-cli from a checksum-verified release tarball
+  (`scripts/setup-toolchain.sh`) instead of the `master` install script, installs
+  libraries with `--no-deps` at exact versions, and keys its cache on the pinned file.
+- **Changed** `collect-bins.ps1` reads the same file, refuses a mismatched
+  arduino-cli/core, and takes `boot_app0.bin` from the pinned core.
+- **Changed** builds set `SOURCE_DATE_EPOCH` to the commit time, so the embedded
+  build date no longer changes the firmware bytes on an unchanged rebuild.
+
 ## Gamepad support and AtomS3U Gamepad flasher profile
 
 - **Added** a composite USB HID gamepad alongside the existing keyboard and mouse,
